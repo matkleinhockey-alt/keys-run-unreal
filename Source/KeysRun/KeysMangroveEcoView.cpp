@@ -150,7 +150,7 @@ namespace KeysMangroveEco
 		}
 	}
 
-	FCloser CloserLook(double X, double Z, double H, double Speed, bool bBusy, double CamYaw, double CamPitchOff, double CamZoom, double BaseDist, double BaseHt, double Dt)
+	FCloser CloserLook(double X, double Z, double H, double Speed, bool bBusy, bool bHelm, double CamYaw, double CamPitchOff, double CamZoom, double BaseDist, double BaseHt, double Dt)
 	{
 		FCloser Out;
 		FLookIn& L = GL;
@@ -172,6 +172,13 @@ namespace KeysMangroveEco
 		{
 			L.UserT = 0;
 			if (!L.bHeld && (L.bOn || L.K > 0 || Sp < ReleaseMs)) { L.bHeld = true; if (L.bOn || L.K > .01) UE_LOG(LogTemp, Log, TEXT("KREco closer look: the player moved the camera (yaw %.2f, pitch %.2f, zoom %.2f): it is his until she has been under way again"), CamYaw, CamPitchOff, CamZoom); }
+		}
+		// ---- the player's hand on the throttle or the wheel: he wants to go, so it lets go at once and stays off until
+		// she has been under way again (it used to hold on while she sat slow in the shallows by the birds)
+		if (bHelm && !L.bHeld && (L.bOn || L.K > 0 || Sp < ReleaseMs))
+		{
+			L.bHeld = true; L.UserT = 0;
+			if (L.bOn || L.K > .01) UE_LOG(LogTemp, Log, TEXT("KREco closer look: the player took the helm: released until she has been under way again"));
 		}
 		L.LastYaw = CamYaw; L.LastPitch = CamPitchOff; L.LastZoom = CamZoom; L.LastSp = Sp; L.bHaveLast = true;
 		if (L.bHeld && Sp > ReleaseMs && L.UserT > 3) L.bHeld = false;
@@ -203,7 +210,7 @@ namespace KeysMangroveEco
 			{
 				L.Offs++;
 				UE_LOG(LogTemp, Log, TEXT("KREco closer look: released at %.0f, %.0f after %.1f s: %s"), X, Z, L.OnT,
-					L.bHeld ? TEXT("the player moved the camera") : bBusy ? TEXT("a line is out, a fish is on or the game is not running") : Sp >= ReleaseMs ? *FString::Printf(TEXT("she is making %.1f kn"), Sp * 1.944) : TEXT("nothing to look at here any more"));
+					L.bHeld ? TEXT("the player moved the camera or took the helm") : bBusy ? TEXT("a line is out, a fish is on or the game is not running") : Sp >= ReleaseMs ? *FString::Printf(TEXT("she is making %.1f kn"), Sp * 1.944) : TEXT("nothing to look at here any more"));
 			}
 		}
 		L.OnT += Dt;

@@ -525,6 +525,12 @@ private:
 	double Weight = 0, Str = 0, FX = 0, FZ = 0, OFX = 0, OFZ = 0;
 	bool bRunningFish = false;
 	double RunT = 0, RunAng = 0, Pull = 0, SlackT = 0, OverT = 0, MaxLine = 200;
+	// how the fish moves (KeysBoatPawn UpdateFishing): its velocity over the ground eases toward what it wants, so a run
+	// gathers speed and turns rather than switching on; the take (the float going under and off) has its own heading
+	double FVX = 0, FVZ = 0, TakeAng = 0, TakeSpd = 0, TakeTurn = 0, TakeAge = 0, HoldSide = 1, HoldT = 0;
+	int32 TakeKind = 0;          // 0 a bottom fish pulling down and off, 1 a surface blow-up, 2 a flats runner, 3 a shark
+	bool bFirstRun = false, bBoatRun = false;
+	void StartTake();
 	int32 JumpQ = 0;
 	// how a species jumps (JumpHabit): chance on the strike, how many in a row, chance on a later run, and the style
 	// (0 leap, 1 greyhounding billfish, 2 skyrocket, 3 head-shake, 4 spinner)

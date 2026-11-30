@@ -113,23 +113,14 @@ void AKeysBoatPawn::UpdateTrim(double Dt, double T, double TopMs)
 	else if (Sub < 1) TrimCapMs = TopMs * Sub;
 	AKeysAudio* Aud = AKeysAudio::Get(this);
 	const bool bTurning = Aud && Aud->EnginesOn() && bRunning;
-	if (bTurning && PropDepthNow > .05 && Water < PropDepthNow - .05 && (FMath::Abs(Speed) > .6 || FMath::Abs(Thr) > .15) && T - PropStrikeT > 3)
+	// the prop in the mud: a shudder and a warning, but the motors keep running and nothing is billed, so the shallows
+	// can be driven through (the user: "let me drive through it"); tilting up still gets her through cleaner
+	if (bTurning && PropDepthNow > .05 && Water < PropDepthNow - .05 && (FMath::Abs(Speed) > .6 || FMath::Abs(Thr) > .15) && T - PropStrikeT > 20)
 	{
 		PropStrikeT = T;
-		Speed *= .25;
-		Thr = 0;
-		Aud->PropStrike();
-		Shake = FMath::Max(Shake, .7);
-		FString Msg = TEXT("CLUNK - prop strike! The motors stalled. Tilt up (trim mode, Up) in the shallows and press I to restart.");
-		if (!bFreeFish && P.PropStrikeCost > 0)
-		{
-			const int64 Bill = FMath::Min<int64>(P.PropStrikeCost, Cash);
-			Cash -= Bill;
-			SaveEconomy();
-			Msg += FString::Printf(TEXT(" Repair: $%lld."), Bill);
-		}
-		ShowToast(Msg, 6);
-		UE_LOG(LogTemp, Log, TEXT("KRTrim prop strike: trim %.1f prop %.2f water %.2f speed %.1f"), TrimDeg, PropDepthNow, Water, Speed);
+		Shake = FMath::Max(Shake, .25);
+		ShowToast(TEXT("The prop's churning mud - tilt up (trim mode, Up) to run the shallows cleaner."), 4);
+		UE_LOG(LogTemp, Log, TEXT("KRTrim prop in the mud (no stall): trim %.1f prop %.2f water %.2f speed %.1f"), TrimDeg, PropDepthNow, Water, Speed);
 	}
 
 	// ---- trim tabs against the lean from a beam wind and the crew on one side

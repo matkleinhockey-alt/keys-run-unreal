@@ -465,6 +465,124 @@ void AKeysYards::BuildDryStack(FKeysMesh& S, FKeysMesh& Bt, FKeysMesh& D, FKeysM
 	}
 }
 
+// ---------------------------------------------------------------- the marinas' own racks
+// Two of the four marinas keep boats dry beside the harbourmaster's shed. They had a rack of plain boxes (KeysLandmarks);
+// the owner asked for "the same one" as Cowfish Cove, so this is that rack's construction (frame, carpeted bunks, tin
+// roof, the invented fleet from KeysYardProps) at three levels and five bays, open to the water. No forklift, no well.
+// Built in the rack's own frame: X out of the open front (0 at the front columns), Y along the bays, Z up from its slab.
+void AKeysYards::BuildMarinaRacks()
+{
+	static const bool bOff = FParse::Param(FCommandLine::Get(), TEXT("KRNoYards"));
+	if (bOff) return;
+	const FLinearColor Steel = Hex(0x6f7a82), SteelL = Hex(0x8f999f), Carpet = Hex(0x39414f), Sheet = Hex(0xe4e7e6), RoofC = Hex(0xc3ced4), Trim = Hex(0x1f6f78), Conc = Hex(0xb9b5aa);
+	constexpr int32 NB = 5, NL = 3;
+	const double Deep = 9.9, BackX = -Deep, FrontX = 0, MidX = -Deep / 2, Y0 = -NB * BayW / 2, Y1 = -Y0, Eave = LevelZ(NL - 1) + 3.7;
+	const TArray<KeysGeo::FMarina>& Ms = KeysGeo::Marinas();
+	UMaterialInterface* Mat = AKeysWorld::VertexColorMaterial();
+	for (int32 mi = 0; mi < Ms.Num(); mi += 2)
+	{
+		const KeysGeo::FMarina& M = Ms[mi];
+		FKeysMesh S, Bt;
+		// the slab, deep enough to meet uneven ground
+		S.Surf = SurfConcrete;
+		Box(S, MidX + 1.5, 0, -.55, Deep + 6, Y1 - Y0 + 4, 1.1, Conc);
+		S.Surf = SurfMetalPaint;
+		for (int32 j = 0; j <= NB; j++)
+		{
+			const double Y = Y0 + j * BayW;
+			for (double X : {BackX, FrontX}) { Box(S, X, Y, Eave / 2, .3, .3, Eave, Steel); Box(S, X, Y, .03, .6, .6, .06, SteelL); }
+			for (int32 k = 0; k < NL; k++) Box(S, MidX, Y, LevelZ(k) - .62, Deep + .3, .18, .3, Steel);
+			Box(S, MidX, Y, Eave - .15, Deep + .3, .18, .3, Steel);
+			if (j < NB && j % 2 == 0)
+				for (int32 k = 0; k < NL; k++)
+				{
+					const double Z0 = k ? LevelZ(k) - .62 : .2, Z1 = k + 1 < NL ? LevelZ(k + 1) - .62 : Eave - .3;
+					S.AddTube(P3(BackX, Y, Z0), P3(BackX, Y + BayW, Z1), .035, .035, 4, SteelL);
+					S.AddTube(P3(BackX, Y + BayW, Z0), P3(BackX, Y, Z1), .035, .035, 4, SteelL);
+				}
+		}
+		for (double Y : {Y0, Y1})
+			for (int32 k = 0; k < NL; k++)
+			{
+				const double Z0 = k ? LevelZ(k) - .62 : .2, Z1 = k + 1 < NL ? LevelZ(k + 1) - .62 : Eave - .3;
+				S.AddTube(P3(BackX, Y, Z0), P3(FrontX, Y, Z1), .04, .04, 4, SteelL);
+				S.AddTube(P3(FrontX, Y, Z0), P3(BackX, Y, Z1), .04, .04, 4, SteelL);
+			}
+		for (int32 j = 0; j < NB; j++)
+			for (int32 k = 0; k < NL; k++)
+			{
+				const double Y = Y0 + (j + .5) * BayW, Z = LevelZ(k);
+				S.Surf = SurfMetalPaint;
+				for (double X : {BackX + 1.3, MidX, FrontX - 1.3})
+				{
+					Box(S, X, Y, Z - .55, .12, BayW, .14, Steel);
+					for (int32 a = -1; a <= 1; a += 2) Box(S, X, Y + a * BunkOff, Z - .3, .09, .09, .38, Steel);
+				}
+				S.Surf = SurfCloth;
+				for (int32 a = -1; a <= 1; a += 2) Box(S, MidX, Y + a * BunkOff, Z - .06, Deep - .5, .16, .12, Carpet);
+			}
+		// the roof, gables, the sheeted back wall above head height, the fascia over the open front
+		S.Surf = SurfTin;
+		{
+			const double X0 = BackX - 1.2, X1 = FrontX + 2.4, Xr = (X0 + X1) / 2, Ya = Y0 - 1.2, Yb = Y1 + 1.2, Zr = Eave + 1.2;
+			S.AddQuad(P3(X0, Ya, Eave), P3(Xr, Ya, Zr), P3(Xr, Yb, Zr), P3(X0, Yb, Eave), RoofC, FVector(-.3, 0, 1));
+			S.AddQuad(P3(Xr, Ya, Zr), P3(X1, Ya, Eave), P3(X1, Yb, Eave), P3(Xr, Yb, Zr), RoofC * .96f, FVector(.3, 0, 1));
+			// (the underside too: you stand under this one)
+			S.AddQuad(P3(X0, Yb, Eave - .02), P3(Xr, Yb, Zr - .02), P3(Xr, Ya, Zr - .02), P3(X0, Ya, Eave - .02), RoofC * .7f, FVector(.3, 0, -1));
+			S.AddQuad(P3(Xr, Yb, Zr - .02), P3(X1, Yb, Eave - .02), P3(X1, Ya, Eave - .02), P3(Xr, Ya, Zr - .02), RoofC * .7f, FVector(-.3, 0, -1));
+			for (double Y = Ya + 1; Y < Yb; Y += 1.2)
+			{
+				S.AddTube(P3(X0, Y, Eave + .03), P3(Xr, Y, Zr + .03), .03, .03, 3, RoofC * .85f);
+				S.AddTube(P3(Xr, Y, Zr + .03), P3(X1, Y, Eave + .03), .03, .03, 3, RoofC * .85f);
+			}
+			for (double Y : {Ya, Yb})
+			{
+				S.AddTri(P3(X0, Y, Eave), P3(X1, Y, Eave), P3(Xr, Y, Zr), Sheet, FVector(0, Y < 0 ? -1 : 1, 0));
+				S.AddTri(P3(X1, Y, Eave), P3(X0, Y, Eave), P3(Xr, Y, Zr), Sheet, FVector(0, Y < 0 ? 1 : -1, 0));
+			}
+			S.Surf = SurfSiding;
+			S.AddQuad(P3(BackX - .2, Ya, 4.3), P3(BackX - .2, Yb, 4.3), P3(BackX - .2, Yb, Eave), P3(BackX - .2, Ya, Eave), Sheet, FVector(-1, 0, 0));
+			S.AddQuad(P3(BackX - .18, Yb, 4.3), P3(BackX - .18, Ya, 4.3), P3(BackX - .18, Ya, Eave), P3(BackX - .18, Yb, Eave), Sheet * .8f, FVector(1, 0, 0));
+			S.Surf = SurfMetalPaint;
+			Box(S, X1, 0, Eave - .5, .14, Yb - Ya, 1.3, Trim);
+		}
+		S.Surf = SurfDefault;
+		// the boats, sterns to the open front; about one bunk in five empty; the light ones up top
+		int32 NRacked = 0;
+		for (int32 j = 0; j < NB; j++)
+			for (int32 k = 0; k < NL; k++)
+			{
+				if (Hash(j * 7.3 + mi * 5.1 + 1.1, k * 3.7 + 2.9) < .2) continue;
+				FBoat B;
+				for (int32 Try = 0; Try < 8; Try++)
+				{
+					B = MakeBoat(mi * 211 + j * 17 + k * 5 + Try * 101 + 3, 9.2, false);
+					if (k >= 2 && B.Kind == BoatCC && B.L > 8.2 && Try < 7) continue;
+					if (k == 0 && B.Kind == BoatSkiff && Try < 3) continue;
+					break;
+				}
+				FKeysMesh Bm;
+				BuildBoat(Bm, B);
+				Append(Bt, Bm, FTransform(FQuat(FVector::ZAxisVector, PI), P3(FrontX + .3 - B.L / 2, Y0 + (j + .5) * BayW, LevelZ(k) - BottomZ(B, BunkOff))));
+				NRacked++;
+			}
+		// where the box rack stood: beside the pier's root, its open front to the water
+		// (Faro Blanco's lighthouse stands at SX - 24: the rack goes the far side of it, its open front clear)
+		const double RX = M.SX - (M.Name.StartsWith(TEXT("Faro Blanco")) ? 41 : 22), RZ = M.SZ - M.Dir * 7.5;
+		double Base = .9;
+		for (double U = -Deep; U <= 2.01; U += 2) for (double V = Y0; V <= Y1; V += 3) Base = FMath::Max(Base, KeysGeo::LandH(RX + V, RZ + M.Dir * U));
+		USceneComponent* Rk = NewObject<USceneComponent>(this, *FString::Printf(TEXT("MarinaRack%d"), mi));
+		Rk->SetupAttachment(Root);
+		Rk->RegisterComponent();
+		Rk->SetWorldLocationAndRotation(KeysGeo::ToUE(RX, Base + .02, RZ), FRotator(0, M.Dir > 0 ? 90 : -90, 0));
+		S.Commit(NewMesh(*FString::Printf(TEXT("MarinaRackStructure%d"), mi), Rk, 2500), 0, Mat);
+		Bt.Commit(NewMesh(*FString::Printf(TEXT("MarinaRackBoats%d"), mi), Rk, 1500), 0, Mat);
+		Tris += (S.T.Num() + Bt.T.Num()) / 3;
+		UE_LOG(LogTemp, Log, TEXT("KRYard marina rack at %s (%.0f, %.0f, slab %.2f m): %d boats in %d bunks, %d tris - by boat tp=%.0f,%.0f,%.2f"), *M.Name, RX, RZ, Base, NRacked, NB * NL, (S.T.Num() + Bt.T.Num()) / 3,
+			RX, M.SZ + M.Dir * 22, M.Dir > 0 ? 0.0 : PI);
+	}
+}
+
 // ---------------------------------------------------------------- the boatyard
 void AKeysYards::BuildBoatyard(FKeysMesh& S, FKeysMesh& Bt, FKeysMesh& D, FKeysMesh& G)
 {
@@ -830,6 +948,7 @@ void AKeysYards::BeginPlay()
 	Super::BeginPlay();
 	KeysGeo::Init();
 	if (FParse::Param(FCommandLine::Get(), TEXT("KRYardSurvey"))) Survey();
+	BuildMarinaRacks();
 	if (!Origin(OX, OZ)) { UE_LOG(LogTemp, Log, TEXT("KRYard: no yards on this map")); return; }
 	Site = NewObject<USceneComponent>(this, TEXT("Site"));
 	Site->SetupAttachment(Root);

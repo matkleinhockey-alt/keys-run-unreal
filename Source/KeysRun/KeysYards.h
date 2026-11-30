@@ -62,6 +62,7 @@ private:
 	void BuildGround(FKeysMesh& S, FKeysMesh& D);
 	void BuildDryStack(FKeysMesh& S, FKeysMesh& Bt, FKeysMesh& D, FKeysMesh& G);
 	void BuildBoatyard(FKeysMesh& S, FKeysMesh& Bt, FKeysMesh& D, FKeysMesh& G);
+	void BuildMarinaRacks();   // the same rack, smaller, at the marinas that keep boats dry (both maps)
 	void BuildForklift();
 	void TickForklift(double T, double Dt, double CamDist);
 	void TickWorkers(double T, double CamDist);

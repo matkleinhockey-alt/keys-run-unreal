@@ -188,25 +188,7 @@ void AKeysLandmarks::BuildMarinas(FTownBatch&)
 		B.Cyl(SX, 4.8, SZ, .05, 7.4 * .75, 2.4, 0xb8bcc2, 4, 0, PI / 4);
 		for (double DX : {-3.5, 0.0, 3.5}) B.Box(SX + DX, 3.2, SZ + M.Dir * 3.52, 1.6, 1.2, .06, 0x27414f);
 		B.Box(SX - 4.2, 2.0, SZ + M.Dir * 3.52, 1.2, 2.4, .06, 0x5a4a38);
-		// the dry-stack rack: three tiers of hulls on a steel frame (two of the four marinas have one)
-		if (mi % 2 == 0)
-		{
-			const double RX = M.SX - 22, RZ = Zo(-12);
-			for (int32 c = 0; c < 6; c++)
-				for (int32 sz = -1; sz <= 1; sz += 2) B.Box(RX - 10 + c * 4, 5, RZ + sz * 4, .25, 10, .25, 0x5b6770);
-			for (int32 t = 0; t < 3; t++)
-			{
-				const double Y = 1.6 + t * 3.1;
-				B.Box(RX, Y, RZ, 20.5, .2, 8.4, 0x5b6770);
-				for (int32 c = 0; c < 5; c++)
-				{
-					if (Hc(c + t * 7, mi) < .2) continue;
-					const uint32* C = BoatC[(c + t + mi) % 4];
-					B.Box(RX - 8 + c * 4, Y + .6, RZ, 2.3, 1.0, 7.4, C[0]);
-					B.Box(RX - 8 + c * 4, Y + .25, RZ, 2.2, .3, 7.3, C[1]);
-				}
-			}
-		}
+		// (the dry-stack rack two of the four marinas have is KeysYards.cpp BuildMarinaRacks now: the same rack as Cowfish Cove)
 		// fuel dock sign and a flag pole at the pier head
 		B.Cyl(M.SX + 2, 1.4, Zo(-4), .05, .07, 8, 0xe8ebee, 6);
 		B.Box(M.SX + 2 - .7, 8.8, Zo(-4), 1.4, .9, .03, 0xc23a3a);

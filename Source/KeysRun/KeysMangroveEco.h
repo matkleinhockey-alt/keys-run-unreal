@@ -87,6 +87,8 @@ namespace KeysMangroveEco
 	// moment the player moves the camera himself (CamYaw, CamPitchOff or CamZoom change under his hand), until she has
 	// been under way again. With no ecosystem, away from mangroves, or not asked this frame: K 0, Dist 1, Ht 1, Yaw 0
 	// and a lens of 88, which leave the chase view exactly as it is.
+	// bHelm: the player's hand on the throttle or the wheel this frame. It lets go at once and stays off until she has
+	// been under way again, like a hand on the camera.
 	struct FCloser
 	{
 		double K = 0;                          // how far in, 0..1: blend the chase view's look point toward Look by this
@@ -95,7 +97,7 @@ namespace KeysMangroveEco
 		FVector Look = FVector::ZeroVector;    // what to look at (game metres)
 		float Fov = 88.f;
 	};
-	FCloser CloserLook(double X, double Z, double H, double Speed, bool bBusy, double CamYaw, double CamPitchOff, double CamZoom, double BaseDist, double BaseHt, double Dt);
+	FCloser CloserLook(double X, double Z, double H, double Speed, bool bBusy, bool bHelm, double CamYaw, double CamPitchOff, double CamZoom, double BaseDist, double BaseHt, double Dt);
 	float CloserFov();
 }
 

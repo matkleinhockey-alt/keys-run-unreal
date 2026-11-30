@@ -1121,6 +1121,12 @@ void AKeysBoatPawn::RunTestScript(double T)
 		}
 		else if (Cmd == TEXT("scubamode")) { const FString R = KeysScuba::ToggleMode(this); ShowToast(R, 4); UE_LOG(LogTemp, Log, TEXT("KRScuba mode: %s"), *R); }   // the 2 key, as pressed
 		else if (Cmd.StartsWith(TEXT("runto="))) RunTo(FCString::Atoi(*Cmd.Mid(6)));
+		else if (Cmd.StartsWith(TEXT("runtoname=")))
+		{
+			// runtoname=Dry Stack: the teleport list's first place whose name holds that
+			TArray<FRunDest> Ds; RunDests(Ds, true);
+			for (int32 i = 0; i < Ds.Num(); i++) if (Ds[i].Name.Contains(Cmd.Mid(10))) { RunTo(i); break; }
+		}
 		else if (Cmd == TEXT("slots")) { if (AKeysSlots* Sl = AKeysSlots::Get(this)) Sl->Open(!Sl->bOpen); }
 		else if (Cmd == TEXT("spin")) { if (AKeysSlots* Sl = AKeysSlots::Get(this)) Sl->Spin(); }
 		else if (Cmd.StartsWith(TEXT("view="))) View = FCString::Atoi(*Cmd.Mid(5));
@@ -1158,6 +1164,8 @@ void AKeysBoatPawn::RunTestScript(double T)
 			// throttle=0.3: hold the throttle lever there (for driving shots without a keyboard)
 			ScriptThr = FCString::Atod(*Cmd.Mid(9));
 		}
+		else if (Cmd.StartsWith(TEXT("fwdkey="))) bFwd = FCString::Atoi(*Cmd.Mid(7)) != 0;   // fwdkey=1 holds W, as a player's hand on the throttle
+		else if (Cmd.StartsWith(TEXT("knots"))) { UE_LOG(LogTemp, Log, TEXT("KRBoat at %.0f, %.0f making %.1f kn in %.2f m of water"), X, Z, KnotsNow(), DepthFast(X, Z) + TideRise()); }
 		else if (Cmd.StartsWith(TEXT("reel="))) { bScriptReelAuto = Cmd.Mid(5) == TEXT("auto"); bScriptReel = !bScriptReelAuto && FCString::Atoi(*Cmd.Mid(5)) != 0; }   // reel=1 holds S; reel=auto reels like a player watching the bar
 		else if (Cmd == TEXT("engines")) { if (AKeysAudio* Au = AKeysAudio::Get(this)) Au->ToggleEngines(); }   // the I key
 		else if (Cmd == TEXT("hulllog")) bScriptLog = true;   // KRHull lines ten times a second
@@ -1616,11 +1624,14 @@ void AKeysBoatPawn::RunDests(TArray<FRunDest>& Out, bool bOnlyFound) const
 	{
 		// the wrecks, then (for the teleport list) only the places you've been near
 		// (Sombrero Reef is on the list from the outset, like the home port: the owner asked for it, 2026-11-24)
-		if (bOnlyFound) Out.RemoveAll([this](const FRunDest& D) { return !SpotsFound.Contains(D.Name) && D.Name != TEXT("Sombrero Reef"); });
+		// (and so are the dry stack and the boatyard, which put you ashore there: asked for 2026-11-28)
+		if (bOnlyFound) Out.RemoveAll([this](const FRunDest& D) { return !SpotsFound.Contains(D.Name) && D.Name != TEXT("Sombrero Reef") && !D.Name.StartsWith(TEXT("Cowfish Cove")); });
 	};
 	for (const KeysWrecks::FWreck& W : KeysWrecks::Wrecks()) Out.Add({FString(W.Name), TEXT("wreck"), W.X + 30, W.Z});
 	for (const FMarina& M : Marinas()) Out.Add({M.Name, TEXT("marina"), M.SX, M.SZ + M.Dir * 48});
 	if (RealMap()) Out.Add({TEXT("Sombrero Reef"), TEXT("the crest"), -1800, 2790}); else Out.Add({TEXT("Sombrero Reef"), TEXT("the crest"), 60, 1462});
+	// the dry docks at Cowfish Cove (KeysYards): on land, the boat left lying in the cove
+	for (const KeysYards::FSite& Ys : KeysYards::Sites()) Out.Add({Ys.Name, Ys.Name.Contains(TEXT("Dry")) ? TEXT("on land - the dry stack") : TEXT("on land - the boatyard"), Ys.BoatX, Ys.BoatZ});
 	if (RealMap())
 	{
 		// the mangrove country round Boot Key (creek lines: KeysMangroveLife.cpp)
@@ -1745,6 +1756,29 @@ void AKeysBoatPawn::RunTo(int32 I)
 	if (IsBusy(Why) || IsLineOut()) { if (Why.IsEmpty()) Why = TEXT("Reel in first."); }
 	else if (Ev && (Ev->IsRacing() || (Ev->InTourney() && Ev->TourneyPhase() != AKeysEvents::ETourney::Over))) Why = TEXT("Not in the middle of a race or a tournament.");
 	if (!Why.IsEmpty()) { Menu = EMenu::None; ShowToast(Why); return; }
+	// a dry dock: the boat lies in the cove where it looks at the yard, and you are set ashore on the yard itself
+	for (const KeysYards::FSite& Ys : KeysYards::Sites())
+	{
+		if (Ys.Name != Ds[I].Name) continue;
+		AKeysWalker* Wk = AKeysWalker::Get(this);
+		if (!Wk || IsDiving()) { Menu = EMenu::None; ShowToast(TEXT("Climb back aboard first.")); return; }
+		if (Wk->IsAshore()) Wk->ExitToBoat();
+		StopTroll(true);
+		X = Ys.BoatX; Z = Ys.BoatZ; H = Ys.BoatHeading;
+		Speed = Thr = DVX = DVZ = 0;
+		bCamInit = false;
+		if (AKeysWorld* Wd = World()) { Wd->FocusX = X; Wd->FocusZ = Z; }
+		Menu = EMenu::None;
+		const double Face = FMath::Atan2(-(Ys.X - X), -(Ys.Z - Z));   // facing away from the boat, into the yard
+		if (!Wk->EnterAt(Ys.X, Ys.Z, Face, X, Z, H, Spec().Len)) { ShowToast(FString::Printf(TEXT("Teleported to %s - nowhere clear to step ashore, so you're in the cove."), *Ys.Name)); return; }
+		bReelKey = bFwd = bBack = bLeft = bRight = bTrimUp = bTrimDn = bAction = false;
+		bTrimMode = false;
+		PinX = X; PinZ = Z; PinH = H;
+		ApplyOutfit();
+		ShowToast(FString::Printf(TEXT("Teleported to %s, on land. WASD and the mouse to walk, Shift to run, 1 for the view, Q back aboard (the boat is in the cove)."), *Ys.Name), 6);
+		UE_LOG(LogTemp, Log, TEXT("KRScript teleport ashore: %s, walker at %.0f, %.0f"), *Ys.Name, Ys.X, Ys.Z);
+		return;
+	}
 	double NX, NZ;
 	if (!TeleportSpot(Ds[I], NX, NZ)) { Menu = EMenu::None; ShowToast(FString::Printf(TEXT("No clear water to put the boat at %s."), *Ds[I].Name)); return; }
 	StopTroll(true);
@@ -2332,17 +2366,18 @@ void AKeysBoatPawn::UpdateBoat(double Dt, double T)
 	const double D = DepthFast(X, Z) + TideRise(), HullDraft = TrimProfile().HullDraftM;   // the tide floats her off, or sets her down
 	if (D < HullDraft)
 	{
-		// run aground: she fetches up hard, mud boils up, and from there she only creeps (back off the way you came)
+		// skinny water: she drags her keel through the mud and slows, but keeps going (the user: "let me drive through
+		// it"). A bump and a mud cloud going in, then a drag that holds her to about half her speed; never a stop.
 		if (!bAgroundPrev && FMath::Abs(Speed) > 3)
 		{
 			const double Hit = FMath::Min(1.0, FMath::Abs(Speed) / 14);
-			Shake = FMath::Max(Shake, .35 + .55 * Hit);
-			VP -= .5 * Hit;
+			Shake = FMath::Max(Shake, .15 + .25 * Hit);
+			VP -= .15 * Hit;
 			const double Now = GetWorld()->GetTimeSeconds();
-			if (Now - AgroundMsgT > 8)
+			if (Now - AgroundMsgT > 20)
 			{
 				AgroundMsgT = Now;
-				ShowToast(FString::Printf(TEXT("Hard aground in %.0f ft - she draws %.1f. Ease her back off the way you came, or tilt up and pole out."), D * 3.28, HullDraft * 3.28), 6);
+				ShowToast(FString::Printf(TEXT("Skinny water - %.0f ft, she draws %.1f. She's dragging bottom."), FMath::Max(0.0, D) * 3.28, HullDraft * 3.28), 4);
 			}
 			if (AKeysLife* L = AKeysLife::Get(this))
 			{
@@ -2350,9 +2385,10 @@ void AKeysBoatPawn::UpdateBoat(double Dt, double T)
 				for (const double Sd : {-1.0, 1.0})
 					L->BowSpray(FVector(X + BFx * S.Len * .35, .1, Z + BFz * S.Len * .35), FVector2D(BFz * Sd, -BFx * Sd), FVector2D(BFx * Speed, BFz * Speed), int32(30 + 40 * Hit), 1.2);
 			}
-			Speed *= .25;
+			Speed *= .8;
 		}
-		Speed = Clamp(Speed, -1.2, .9);
+		const double Cap = FMath::Max(4.0, TopMs * .5);
+		if (FMath::Abs(Speed) > Cap) Speed += (FMath::Sign(Speed) * Cap - Speed) * FMath::Min(1.0, Dt * 1.5);
 		bAgroundPrev = true;
 	}
 	else if (D > HullDraft + .08) bAgroundPrev = false;
@@ -2804,7 +2840,7 @@ void AKeysBoatPawn::UpdateCamera(double Dt, double T)
 		// idling by the animals of a mangrove shore or a rookery key the camera comes in, down and round to them, and
 		// lets go as she gathers way or the moment you move it yourself (the rule is KeysMangroveEco::CloserLook; with
 		// nothing there to look at it changes nothing)
-		const KeysMangroveEco::FCloser Cl = KeysMangroveEco::CloserLook(X, Z, H, Speed, !bRunning || FState != EKeysFish::Idle || bCharging || bTrolling || RaiseCamT > 0, CamYaw, CamPitchOff, CamZoom, Dist0, Ht0, Dt);
+		const KeysMangroveEco::FCloser Cl = KeysMangroveEco::CloserLook(X, Z, H, Speed, !bRunning || FState != EKeysFish::Idle || bCharging || bTrolling || RaiseCamT > 0, bFwd || bBack || bLeft || bRight, CamYaw, CamPitchOff, CamZoom, Dist0, Ht0, Dt);
 		const double Dist = Dist0 * Cl.Dist, Ht = Ht0 * Cl.Ht;
 		if (!bDragging && FMath::Abs(Speed) > 5) CamYaw *= 1 - FMath::Min(1.0, Dt * 1.2);
 		double A = H + CamYaw + Cl.Yaw;
@@ -2920,6 +2956,16 @@ void AKeysBoatPawn::SmoothCameraCuts(double Dt)
 		CutT = 0; CutDur = 1.4;
 	}
 	bChairSideFlip = false;
+	// into your own eyes from a camera outside the boat (the cast): a clean cut. A glide there flew the arms and the rod
+	// in from the sky behind the boat (the user: "the player gets sent out of the sky ... he casts straight from the boat")
+	if (bHaveLastCam && (Mode & 2) && !(LastCamMode & 2) && !((LastCamMode & 1) && InChair()))   // (out of the chair shot stays a glide)
+	{
+		CutT = -1;
+		LastCamMode = Mode;
+		LastCamLoc = WantLoc; LastCamRot = WantRot; LastCamFov = WantFov;
+		if (APlayerController* PC = Cast<APlayerController>(GetController())) if (PC->PlayerCameraManager) PC->PlayerCameraManager->SetGameCameraCutThisFrame();
+		return;
+	}
 	if (bHaveLastCam && Mode != LastCamMode && FVector::Dist(WantLoc, LastCamLoc) < 6000 && !Under(WantLoc) && !Under(LastCamLoc))
 	{
 		// glide from wherever the lens was this instant (mid-glide too) to the new shot: quicker into the landing, which
@@ -3215,8 +3261,45 @@ void AKeysBoatPawn::MissFish(const FString& Msg)
 	Key.Reset();
 	Sp = nullptr;
 	FState = EKeysFish::Waiting;
+	TakeSpd = 0;
 	BiteT = Rand(4, 8) * AKeysLife::MissBiteScale(Spot);
 	ShowToast(Msg);
+}
+
+// The take: what the float does when a fish eats, by the kind of fish. A bottom fish (snapper, grouper, hogfish) pulls
+// it down and swims off steadily; a predator (tarpon, snook, jacks, mackerel, tuna) blows up on it in a boil of white
+// water and is gone fast; a bonefish or permit just goes, the float skating away at speed; a shark leans on it, heavy
+// and steady. The heading wanders as the fish turns, so the line cuts an arc rather than a ruler-straight track.
+static int32 TakeKindOf(const FString& K)
+{
+	static const TSet<FString> Blitz = {TEXT("tarpon"), TEXT("snook"), TEXT("barracuda"), TEXT("mahi"), TEXT("ladyfish"), TEXT("jackcrevalle"), TEXT("kingfish"),
+		TEXT("cero"), TEXT("spanishmack"), TEXT("bluerunner"), TEXT("blackfin"), TEXT("skipjack"), TEXT("wahoo"), TEXT("sailfish"), TEXT("marlin"), TEXT("blackmarlin"),
+		TEXT("yellowfin"), TEXT("bluefin"), TEXT("albacore"), TEXT("bigeye"), TEXT("trout"), TEXT("lookdown"), TEXT("palometa"), TEXT("redfish")};
+	static const TSet<FString> Runner = {TEXT("bonefish"), TEXT("permit"), TEXT("pompano")};
+	static const TSet<FString> Shark = {TEXT("blacktip"), TEXT("bullshark"), TEXT("lemonshark"), TEXT("hammerhead"), TEXT("tigershark"), TEXT("mako")};
+	return Blitz.Contains(K) ? 1 : Runner.Contains(K) ? 2 : Shark.Contains(K) ? 3 : 0;
+}
+
+void AKeysBoatPawn::StartTake()
+{
+	TakeKind = TakeKindOf(Key);
+	TakeAge = 0;
+	const double Out = FMath::Atan2(Bob.Z - Z, Bob.X - X);   // away from the boat
+	TakeAng = Out + Rand(-1.0, 1.0);
+	TakeTurn = Rand(-.6, .6);
+	const double Sz = Sp ? FMath::Clamp((Weight - Sp->Min) / FMath::Max(.1, Sp->Max - Sp->Min), 0.0, 1.0) : .5;
+	TakeSpd = TakeKind == 1 ? Rand(3.5, 5.5) : TakeKind == 2 ? Rand(4.5, 6.5) : TakeKind == 3 ? Rand(2.0, 3.0) : Rand(1.2, 2.2);
+	TakeSpd *= .85 + .3 * Sz;
+	if (TakeKind == 1)
+	{
+		// the blow-up: a boil of white water where the float was, and a hard knock on the rod
+		if (AKeysLife* L = AKeysLife::Get(this)) L->Splash(Bob.X, Bob.Z, 30 + int32(20 * Sz), 1.2 + .6 * Sz);
+		if (AKeysAudio* A = AKeysAudio::Get(this)) A->Splash(Bob.X, Bob.Z, 26, 1.4);
+		RodKick = FMath::Min(1.0, RodKick + .7);
+		Shake = FMath::Max(Shake, .25);
+	}
+	else RodKick = FMath::Min(1.0, RodKick + (TakeKind == 0 ? .35 : .5));
+	if (bScriptLogFight) UE_LOG(LogTemp, Log, TEXT("KRFish take: %s, kind %d (0 down and off, 1 blow-up, 2 runner, 3 shark), %.1f m/s"), *Key, TakeKind, TakeSpd);
 }
 
 void AKeysBoatPawn::SetHook()
@@ -3228,8 +3311,26 @@ void AKeysBoatPawn::SetHook()
 	Str = Sp->Str * (.8 + .55 * SizeT);
 	MaxLine = Sp->Str > 1.2 ? 320 : 200;
 	bBackMsg = false; BackK = 0; bBackBurst = false; BackBurstT = 0;
-	Tension = .55; Stamina = 1; bRunningFish = true; RunT = Rand(2, 4); RunAng = Rand(-.7, .7); Pull = Str * 1.05; SlackT = 0; OverT = 0;
+	Tension = .55; Stamina = 1; bRunningFish = true; Pull = Str * 1.05; SlackT = 0; OverT = 0;
 	JumpQ = 0; Deep = 0; DeepT = 0; ShakeT = Rand(.6, 1.4);
+	// the first run is the long one: it feels the hook and goes, longer the stronger the fish, and carries on the way it
+	// was already heading (the take's heading on a cast bait; with the boat on a trolled one, then peeling off astern)
+	bFirstRun = true; bBoatRun = false; HoldT = 0; HoldSide = FMath::RandBool() ? 1 : -1;
+	RunT = Rand(2.5, 4.0) * (.8 + .45 * FMath::Min(Str, 2.0));
+	const double Out = FMath::Atan2(FZ - Z, FX - X);
+	if (HookedStation >= 0)
+	{
+		FVX = -FMath::Sin(H) * Speed; FVZ = -FMath::Cos(H) * Speed;   // it was chasing the lure, at the boat's speed
+		RunAng = Rand(-.5, .5);
+	}
+	else if (TakeSpd > 0)
+	{
+		FVX = FMath::Cos(TakeAng) * TakeSpd; FVZ = FMath::Sin(TakeAng) * TakeSpd;
+		RunAng = FMath::Clamp(FMath::UnwindRadians(TakeAng - Out), -1.0, 1.0);
+	}
+	else { FVX = FVZ = 0; RunAng = Rand(-.6, .6); }
+	TakeSpd = 0;
+	RodKick = 1;   // the rod slams over as the hook goes in
 	FState = EKeysFish::Fight;
 	if (RaiseCamT <= 0) TriggerFishCam();
 	FightLabel = SizeT > .7 ? TEXT("Something heavy is on") : SizeT > .35 ? TEXT("Solid fish on") : TEXT("Fish on");
@@ -3581,6 +3682,7 @@ void AKeysBoatPawn::UpdateFishing(double Dt, double T)
 				BuildHookedMesh();
 				FState = EKeysFish::Bite; Win = StrikeWindow(1.6); bStrikeShown = true; Shake = FMath::Max(Shake, .3);
 				if (AKeysAudio* A = AKeysAudio::Get(this)) { A->Strike(Bob.X, Bob.Z); A->Splash(TS.FX, TS.FZ, 30, 1.5); }
+				StartTake();
 			}
 		}
 	}
@@ -3643,6 +3745,7 @@ void AKeysBoatPawn::UpdateFishing(double Dt, double T)
 				{
 					FState = EKeysFish::Bite; Win = StrikeWindow(1.4); bStrikeShown = true; Shake = FMath::Max(Shake, .15);
 					if (A) { A->Strike(Bob.X, Bob.Z); A->Splash(Bob.X, Bob.Z, 20, 1.2); }
+					StartTake();
 				}
 				else { Nibs--; DipT = .28; NibT = Rand(.8, 1.6); if (A) A->Nibble(Bob.X, Bob.Z); }
 			}
@@ -3653,7 +3756,8 @@ void AKeysBoatPawn::UpdateFishing(double Dt, double T)
 			if (Win <= 0) { MissFish(TEXT("Missed it - the fish dropped the bait.")); return; }
 		}
 		if (DipT > 0) { DipT -= Dt; Dip = -.16 * FMath::Sin(Clamp(1 - DipT / .28, 0, 1) * PI); }
-		if (FState == EKeysFish::Bite) Dip = -.6 + FMath::Sin(T * 30) * .1;
+		// under it goes: a bottom fish drags it deep, a runner skates it along just under the surface
+		if (FState == EKeysFish::Bite) Dip = (TakeKind == 0 ? -.9 : TakeKind == 2 ? -.25 : -.6) * FMath::SmoothStep(0.0, .25, TakeAge) + FMath::Sin(T * 30) * .06;
 		Bob.Y = Surf + Dip;
 		if (Sp)
 		{
@@ -3661,9 +3765,15 @@ void AKeysBoatPawn::UpdateFishing(double Dt, double T)
 			if (FState == EKeysFish::Nibble) { TX = Bob.X + OFX * .3; TZ = Bob.Z + OFZ * .3; KK = Dt * 2.5; }
 			if (FState == EKeysFish::Bite)
 			{
-				const double AX = Bob.X - X, AZ = Bob.Z - Z, AL = FMath::Max(1e-3, Hyp(AX, AZ));
-				Bob.X += AX / AL * 2 * Dt;
-				Bob.Z += AZ / AL * 2 * Dt;
+				// the take (StartTake): the float goes under and away on the fish's own heading, gathering speed over the
+				// first half second and curving as it turns; a fish swimming toward the boat is turned off by the line
+				TakeAge += Dt;
+				TakeAng += TakeTurn * Dt;
+				const double Out = FMath::Atan2(Bob.Z - Z, Bob.X - X), Off = FMath::UnwindRadians(TakeAng - Out);
+				if (FMath::Abs(Off) > 1.5) TakeAng = Out + FMath::Sign(Off) * 1.5;
+				const double V = TakeSpd * FMath::SmoothStep(0.0, .5, TakeAge);
+				Bob.X += FMath::Cos(TakeAng) * V * Dt;
+				Bob.Z += FMath::Sin(TakeAng) * V * Dt;
 				TX = Bob.X; TZ = Bob.Z; KK = Dt * 5;
 			}
 			FX += (TX - FX) * FMath::Min(1.0, KK);
@@ -3676,7 +3786,7 @@ void AKeysBoatPawn::UpdateFishing(double Dt, double T)
 		const bool bSounder = IsSounder(Key);
 		const FJumpHabit Jh = JumpHabit(Key, Sp->bJump);
 		RunT -= Dt;
-		if (bRunningFish && RunT <= 0) { bRunningFish = false; RunT = Rand(1.4, 3.2) * (1.3 - Stamina * .4); }
+		if (bRunningFish && RunT <= 0) { bRunningFish = false; bFirstRun = false; RunT = Rand(1.4, 3.2) * (1.3 - Stamina * .4); if (FMath::FRand() < .5) HoldSide = -HoldSide; }
 		else if (!bRunningFish && RunT <= 0)
 		{
 			bRunningFish = true;
@@ -3740,13 +3850,40 @@ void AKeysBoatPawn::UpdateFishing(double Dt, double T)
 		double DX = FX - X, DZ = FZ - Z;
 		const double Dist = FMath::Max(1e-3, Hyp(DX, DZ));
 		DX /= Dist; DZ /= Dist;
+		// the last run: a fish that still has something left sees the boat (or the hull's shadow) and goes again
+		if (!bBoatRun && !bRunningFish && !bJumping && Dist < 10 && Stamina > .12)
+		{
+			bBoatRun = true; bRunningFish = true;
+			RunT = Rand(1.2, 2.2); RunAng = Rand(-.35, .35); Pull = S * (.6 + .5 * Stamina);
+			RodKick = FMath::Min(1.0, RodKick + .8);
+			if (AKeysAudio* A = AKeysAudio::Get(this)) A->Splash(FX, FZ, 18, 1.1);
+			if (T - SoundMsgT > 4) { SoundMsgT = T; ShowToast(TEXT("It saw the boat - here it goes again!")); }
+		}
+		// where the fish wants to go: on a run, off on its heading (the first run hardest, the run at the boat close to
+		// it); between runs it does not sit still but swims across the line shaking its head, and close in it circles
+		double WVX = 0, WVZ = 0;
 		if (bRunningFish)
 		{
 			const double A = FMath::Atan2(DZ, DX) + RunAng;
-			const double Sp2 = (3 + S * 6.5) * (.4 + .6 * Stamina) * (bReel ? .5 : 1) * (1.45 - .15 * Dg);
-			FX += FMath::Cos(A) * Sp2 * Dt;
-			FZ += FMath::Sin(A) * Sp2 * Dt;
+			const double Sp2 = (3 + S * 6.5) * (.4 + .6 * Stamina) * (bReel ? .5 : 1) * (1.45 - .15 * Dg) * (bFirstRun ? 1.3 : 1);
+			WVX = FMath::Cos(A) * Sp2; WVZ = FMath::Sin(A) * Sp2;
 		}
+		else
+		{
+			HoldT -= Dt;
+			if (HoldT <= 0) { HoldT = Rand(2.0, 5.0); if (FMath::FRand() < .4) HoldSide = -HoldSide; }
+			const bool bClose = Dist < 25;
+			const double A = FMath::Atan2(DZ, DX) + HoldSide * (bClose ? 1.4 : .95);
+			const double V = (.5 + .5 * FMath::Min(S, 2.0)) * (.35 + .65 * Stamina) * (bClose ? 1.2 : 1);
+			WVX = FMath::Cos(A) * V; WVZ = FMath::Sin(A) * V;
+		}
+		// and its speed over the ground eases toward that: a run gathers way and a turn takes a moment; a heavy fish is slower
+		// to get going and to stop than a light one
+		const double Acc = (bRunningFish ? 3.0 : 1.6) / FMath::Sqrt(FMath::Max(.5, S));
+		FVX += (WVX - FVX) * FMath::Min(1.0, Dt * Acc);
+		FVZ += (WVZ - FVZ) * FMath::Min(1.0, Dt * Acc);
+		FX += FVX * Dt;
+		FZ += FVZ * Dt;
 		if (bReel)
 		{
 			// more tension on the line = more line gained per turn (a slack line just spins the spool)
@@ -3764,13 +3901,13 @@ void AKeysBoatPawn::UpdateFishing(double Dt, double T)
 		if (LandH(FX, FZ) > .2) { Lose(TEXT("Cut off in the mangroves.")); return; }
 		LineDist = Dist;
 		if (bScriptLogFight && FMath::Fmod(T, 1.0) < Dt)
-			UE_LOG(LogTemp, Log, TEXT("KRFight %s dist %.1f tension %.2f stamina %.2f reel %d run %d jump %d"), *Key, Dist, Tension, Stamina, bReel ? 1 : 0, bRunningFish ? 1 : 0, bJumping ? 1 : 0);
+			UE_LOG(LogTemp, Log, TEXT("KRFight %s dist %.1f tension %.2f stamina %.2f reel %d run %d%s jump %d speed %.1f m/s"), *Key, Dist, Tension, Stamina, bReel ? 1 : 0, bRunningFish ? 1 : 0, bFirstRun ? TEXT(" (first)") : bBoatRun && bRunningFish ? TEXT(" (at the boat)") : TEXT(""), bJumping ? 1 : 0, Hyp(FVX, FVZ));
 		if (Dist < 4.5) { Land(); return; }
 		UpdateJump(Dt);
 		if (!bJumping)
 		{
 			// swimming just under the surface: you see its back and tail break the water, and it vanishes when it sounds
-			const double Yaw = bRunningFish ? FMath::Atan2(DZ, DX) + RunAng : FMath::Atan2(-DZ, -DX);
+			const double Yaw = Hyp(FVX, FVZ) > .3 ? FMath::Atan2(FVZ, FVX) : bRunningFish ? FMath::Atan2(DZ, DX) + RunAng : FMath::Atan2(-DZ, -DX);   // it faces where it is swimming
 			const double FY = WaveH(FX, FZ, T, AmpAt(FX, FZ)) - FishLen * .09 - Deep;
 			FishMesh->SetWorldLocationAndRotation(ToUE(FX, FY, FZ), FRotator(0, FMath::RadiansToDegrees(Yaw), FMath::Sin(T * 7) * 8));
 		}
@@ -4344,7 +4481,7 @@ FString AKeysBoatPawn::Warning() const
 {
 	const double D = DepthAt(X, Z) + TideRise();
 	const double Hull = TrimProfile().HullDraftM;
-	if (D < Hull) return TEXT("Aground - back off to deeper water");
+	if (D < Hull) return TEXT("Skinny water - dragging bottom");
 	if (D < PropDepthNow + .1 && PropDepthNow > .05) return TEXT("Props in the bottom - trim up / tilt (trim mode, Up)");
 	if (D < Spec().Draft + .4 && KnotsNow() > 5) return TEXT("Shallow water ahead");
 	return FString();

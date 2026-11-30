@@ -796,6 +796,57 @@ void AKeysTown::BuildProps(FTownBatch& S, FTownBatch& G)
 		}
 		S.Span(L.U1 - 2.4, L.U1 - 1.4, P, P + 2.1, BZ - .04, BZ, 0x5a5048);   // a back door
 	}
+	// ---- what the promenade's people are gathered round (the people: KeysTownData Npcs, acts 4 to 13)
+	// two cafe tables under umbrellas, four chairs each, lunch on them
+	for (double TU : {-28.0, -22.0})
+	{
+		const double Z = Zf(23.5);
+		const uint32 Shade = TU < -25 ? 0xe4572e : 0x2bb3a8;
+		S.Cyl(TU, P, Z, .05, .28, .06, 0x3a3d40, 8);
+		S.Cyl(TU, P, Z, .035, .035, 2.35, 0xd9dde2, 6);
+		S.Cyl(TU, P + .72, Z, .62, .62, .04, 0xf2efe6, 12);
+		S.Cyl(TU, P + 2.0, Z, .04, 1.35, .42, Shade, 8);
+		S.Cyl(TU, P + 1.96, Z, 1.35, 1.35, .05, 0xf6f1e4, 8);
+		for (double DU : {-.35, .35})
+			for (double DV : {-.85, .85})
+			{
+				const double CX = TU + DU, CZ = Zf(23.5 + DV), Back = Zf(23.5 + DV + (DV < 0 ? -.2 : .2));
+				S.Box(CX, P + .44, CZ, .42, .04, .42, 0x2f6f8f);
+				S.Box(CX, P + .7, Back, .42, .5, .04, 0x2f6f8f);
+				for (double LX : {-.18, .18}) for (double LZ : {-.18, .18}) S.Cyl(CX + LX, P, CZ + LZ, .015, .015, .44, 0xc9ced3, 4);
+				// a plate and a glass in front of each chair
+				const double PZ = Zf(23.5 + DV * .42);
+				S.Cyl(CX, P + .76, PZ, .11, .11, .012, 0xffffff, 10);
+				S.Cyl(CX, P + .772, PZ, .07, .07, .02, DU < 0 ? 0xd9a441 : 0x7fae4a, 8);
+				S.Cyl(CX + .16, P + .76, PZ, .03, .025, .1, 0xcfe6ee, 6);
+			}
+	}
+	// the cornhole boards, a bag or two already on them
+	for (double BU : {44.0, 51.2})
+	{
+		const double Tilt = BU < 48 ? -.12 : .12;
+		S.Box(BU, P + .13, Zf(24), 1.2, .04, .6, 0xe8dcc0, 0, 0, Tilt);
+		S.Box(BU, P + .07, Zf(24), 1.1, .1, .5, 0x8a5a36);
+		S.Cyl(BU + (BU < 48 ? -.3 : .3), P + .17, Zf(24), .08, .08, .012, 0x15171a, 8);
+		S.Box(BU + (BU < 48 ? .2 : -.25), P + .17, Zf(24.12), .15, .04, .15, BU < 48 ? 0xc8302e : 0x23466e);
+	}
+	// the ice cream cart: a white box on two wheels under a striped umbrella, cones painted on the front
+	{
+		const double X = 71, Z = Zf(22.5);
+		S.Box(X, P + .7, Z, 1.6, .8, .8, 0xfdfbf4);
+		S.Box(X, P + 1.12, Z, 1.66, .05, .86, 0xf28ab2);
+		S.Box(X, P + .7, Zf(22.09), 1.2, .4, .02, 0x7fd3d8);
+		for (double DX : {-.6, .6}) S.Cyl(X + DX, P + .32, Z, .32, .32, .06, 0x2d3136, 10, PI / 2);
+		S.Cyl(X + .95, P, Z, .03, .03, .5, 0x8d9499, 4);
+		S.Cyl(X, P + 1.1, Z, .03, .03, 1.5, 0xd9dde2, 6);
+		S.Cyl(X, P + 2.55, Z, .04, 1.2, .4, 0xf28ab2, 8);
+		S.Cyl(X, P + 2.52, Z, 1.2, 1.2, .04, 0xfdfbf4, 8);
+		for (int32 i = 0; i < 3; i++) { S.Cyl(X - .4 + i * .4, P + .55, Zf(22.08), .05, .008, .16, 0xd9a55b, 6); S.Cyl(X - .4 + i * .4, P + .71, Zf(22.08), .03, .055, .07, i == 0 ? 0xf7c6d0 : i == 1 ? 0xf3e9c8 : 0x7b4a2d, 6); }
+	}
+	// the guitarist's open case on the planks, a few coins' worth of colour in it
+	S.Box(26.9, P + .05, Zf(20.5), 1.05, .1, .4, 0x23201c, 0, .3);
+	S.Box(26.9, P + .105, Zf(20.5), .95, .01, .32, 0x7a2030, 0, .3);
+
 	// fishing-town clutter on the promenade: bollards, a fish-cleaning table, coolers
 	S.Span(-14, -11, P, P + .9, Zf(21.2), Zf(20.2), 0xe8edf1);
 	S.Span(-14.1, -10.9, P + .9, P + .95, Zf(21.3), Zf(20.1), 0x2b6cb0);
@@ -996,6 +1047,19 @@ void AKeysTown::UpdatePeople(double T, double Dt, const FVector& CamGame)
 	ToLocal(CamGame.X, CamGame.Z, CamU, CamV);
 	const FLot* CamLot = nullptr;
 	for (const FLot& L : Lots()) if (CamU > L.U0 && CamU < L.U1 && CamV > L.V0 && CamV < L.V1 && CamGame.Y < P + L.H) CamLot = &L;
+	// which way the camera looks, in the town's frame: people well behind it are not rebuilt (each one costs about .3 ms a frame)
+	double FwdU = 0, FwdV = 0;
+	bool bHaveFwd = false;
+	if (APlayerController* PC = GetWorld()->GetFirstPlayerController())
+		if (PC->PlayerCameraManager)
+		{
+			const FVector CU = PC->PlayerCameraManager->GetCameraLocation() + PC->PlayerCameraManager->GetCameraRotation().Vector() * 1000;
+			double AU, AV;
+			ToLocal(CU.X / 100, CU.Y / 100, AU, AV);
+			FwdU = AU - CamU; FwdV = AV - CamV;
+			const double FL = FMath::Sqrt(FwdU * FwdU + FwdV * FwdV);
+			if (FL > 3) { FwdU /= FL; FwdV /= FL; bHaveFwd = true; }   // (looking nearly straight down or up: draw everyone)
+		}
 	FKeysMesh M;
 	FTownBatch Fish;
 	int32 Drawn = 0;
@@ -1037,6 +1101,8 @@ void AKeysTown::UpdatePeople(double T, double Dt, const FVector& CamGame)
 		}
 		const double Dc = FMath::Sqrt(FMath::Square(U - CamU) + FMath::Square(V - CamV));
 		if (Dc > 140) continue;
+		if (Pp.Path.Num() < 2 && Dc > 95) continue;   // the people who stay put are small past here
+		if (bHaveFwd && Dc > 8 && ((U - CamU) * FwdU + (V - CamV) * FwdV) < Dc * .2) continue;   // more than about 78 degrees off the view
 		if (!Pp.Inside.IsEmpty())
 		{
 			// interior people only when you are in (or right outside) their room
@@ -1081,6 +1147,142 @@ void AKeysTown::UpdatePeople(double T, double Dt, const FVector& CamGame)
 			H.Yaw = -Yaw + FMath::Sin(T * .5 + Pp.U) * .6;
 			H.PoseLegs(FKeysHuman::J(-.12, .085, .02), FKeysHuman::J(.12, .085 + FMath::Max(0.0, FMath::Sin(G * .5)) * .15, .1));
 			H.Pose(FKeysHuman::J(-.22 + FMath::Sin(G) * .1, H.HipY + .95 + FMath::Sin(G * .5) * .1, .1), FKeysHuman::J(.22 + FMath::Sin(G) * .1, H.HipY + .9 - FMath::Sin(G * .5) * .1, .1));
+		}
+		else if (Pp.Act >= 4)
+		{
+			// ---- out on the promenade (KeysTownData Npcs). Each is a pose driven by its own clock; what they hold or
+			// throw is drawn here with them, in the people mesh's frame (u, -v, up).
+			H.DefaultPose();
+			const double Tt = T + Pp.U * 7.3 + Pp.V * 3.1, Hy = H.HipY;
+			auto Jv = [](double Xs, double Yu, double Zf2) { return FKeysHuman::J(Xs, Yu, Zf2); };
+			const FVector FwdM(FMath::Cos(Yaw), -FMath::Sin(Yaw), 0);   // the way they face, in the mesh's frame
+			FVector PropAt = FVector::ZeroVector;
+			int32 Prop = 0;   // 1 a guitar, 2 a cone, 3 a phone
+			if (Pp.Act == 4)
+			{
+				// strumming, a foot tapping, a nod on the beat
+				const double B = Tt * 7.5;
+				H.Pose(Jv(-.36, Hy + .44, .2), Jv(.1 + FMath::Sin(B) * .02, Hy + .2 + FMath::Sin(B) * .06, .27));
+				H.PoseLegs(Jv(-.11, .085, .02), Jv(.12, .085 + FMath::Max(0.0, FMath::Sin(B * .5)) * .04, .1));
+				H.Roll = FMath::Sin(Tt * 1.9) * .04;
+				if (!H.bHoldHead) H.HeadNod = .08 + FMath::Sin(B * .5) * .06;
+				Prop = 1;
+			}
+			else if (Pp.Act == 5)
+			{
+				// clapping along, weight going from foot to foot
+				const double B = Tt * 3.75, Cl = FMath::Abs(FMath::Sin(B));
+				H.Pose(Jv(-.03 - Cl * .13, Hy + .46, .3), Jv(.03 + Cl * .13, Hy + .46, .3));
+				H.Roll = FMath::Sin(B * .5) * .06;
+				H.Pos.Z += FMath::Abs(FMath::Sin(B * .5)) * .015;
+			}
+			else if (Pp.Act == 12)
+			{
+				// dancing where they stand: hips, shoulders, a step and a turn, arms loose
+				const double G = Tt * 3.75;
+				H.Roll = FMath::Sin(G * .5) * .1;
+				H.Yaw = -Yaw + FMath::Sin(Tt * .7) * .5;
+				H.Pos.Z += FMath::Abs(FMath::Sin(G * .5)) * .04;
+				H.PoseLegs(Jv(-.12, .085 + FMath::Max(0.0, FMath::Sin(G * .5)) * .1, FMath::Sin(G * .5) * .08), Jv(.12, .085 + FMath::Max(0.0, -FMath::Sin(G * .5)) * .1, -FMath::Sin(G * .5) * .08));
+				H.Pose(Jv(-.28 + FMath::Sin(G) * .06, Hy + .45 + FMath::Sin(G * .5) * .18, .16 + FMath::Cos(G * .5) * .08), Jv(.28 + FMath::Sin(G) * .06, Hy + .45 - FMath::Sin(G * .5) * .18, .16 - FMath::Cos(G * .5) * .08));
+			}
+			else if (Pp.Act == 6)
+			{
+				// cornhole: the arm goes back, swings through underhand and lets the bag go; it lands by the far board.
+				// The two ends take turns (the far thrower faces the other way: half a cycle later).
+				const double C = FMath::Fmod(T / 6.0 + (FMath::Cos(Yaw) < 0 ? .5 : 0), 1.0);
+				const double Sw = C < .12 ? -FMath::SmoothStep(0., .12, C) : C < .2 ? -1 + 2 * FMath::SmoothStep(.12, .2, C) : C < .34 ? 1 - FMath::SmoothStep(.2, .34, C) : 0;
+				H.Pose(Jv(-.22, Hy + .02, .02), Jv(.24, Hy + .02 + FMath::Max(0.0, Sw) * .42, Sw * .42));
+				H.PoseLegs(Jv(-.11, .085, C < .34 ? .16 : .02), Jv(.11, .085, C < .34 ? -.12 : .02));
+				H.Pitch = C < .34 ? .1 : 0;
+				FVector Bag;
+				bool bBag = true;
+				const FVector Hand = H.ToBoat().TransformPosition(H.HandR);
+				if (C < .19) Bag = Hand;
+				else if (C < .39)
+				{
+					const double F = (C - .19) / .2;
+					Bag = FMath::Lerp(Hand, H.Pos + FwdM * 7.9 + FVector(0, 0, .2), F) + FVector(0, 0, 4 * 1.5 * F * (1 - F));
+				}
+				else if (C < .8) Bag = H.Pos + FwdM * 7.9 + FVector(0, 0, .2);
+				else bBag = false;   // (walked up and picked, in the mind's eye)
+				if (bBag) M.AddBox(Bag, FVector(.15, .15, .05), FMath::Cos(Yaw) < 0 ? FLinearColor(FColor(0x23, 0x46, 0x6e)) : FLinearColor(FColor(0xc8, 0x30, 0x2e)), FQuat(FVector::ZAxisVector, C * 9));
+			}
+			else if (Pp.Act == 7)
+			{
+				// an ice cream: held at the chest, up for a lick every few seconds
+				const double C = FMath::Fmod(Tt / 4.2, 1.0);
+				const double K = C < .2 ? FMath::SmoothStep(0., .2, C) : C < .4 ? 1 : C < .55 ? 1 - FMath::SmoothStep(.4, .55, C) : 0;
+				H.Pose(Jv(-.2, Hy + (Pp.bSeated ? .2 : .02), Pp.bSeated ? .3 : .04), FMath::Lerp(Jv(.16, Hy + .36, .3), H.Mouth() + Jv(.02, -.1, .09), K));
+				if (!H.bHoldHead) H.HeadNod = K * .12;
+				Prop = 2;
+			}
+			else if (Pp.Act == 8 || Pp.Act == 9)
+			{
+				// passing a ball: it rolls 5 m between them and back; a leg swings as it arrives
+				const double C = FMath::Fmod(T / 3.4, 1.0);   // 0: at 8's feet, .5: at 9's
+				const double Mine = Pp.Act == 8 ? C : FMath::Fmod(C + .5, 1.0);   // 0 when the ball is at my feet
+				const double NearK = FMath::Min(Mine, 1 - Mine);
+				const double Kick = NearK < .08 ? FMath::Sin((Mine < .5 ? .08 + Mine : Mine - .92) / .16 * PI) : 0;
+				H.PoseLegs(Jv(-.11, .085, 0), Jv(.11, .085 + Kick * .12, -.1 + Kick * .45));
+				H.Pose(Jv(-.3, Hy + .1 + Kick * .1, -.05), Jv(.3, Hy + .1 + Kick * .1, .05));
+				H.Pos.Z += NearK > .2 ? FMath::Abs(FMath::Sin(Tt * 5)) * .02 : 0;   // on their toes while they wait
+				if (Pp.Act == 8)
+				{
+					const double S = C < .5 ? C * 2 : 2 - C * 2, Ease = S * S * (3 - 2 * S);
+					const FVector Ball = H.Pos + FwdM * (.45 + 4.3 * Ease) + FVector(0, 0, .11 + FMath::Abs(FMath::Sin(S * PI * 3)) * .06 * (1 - S));
+					KeysShapes::AddBlob(M, Ball, FVector(.11, .11, .11), FQuat(FVector(-FwdM.Y, FwdM.X, 0), S * 20), FLinearColor(.93f, .93f, .9f), 8, 5);
+					KeysShapes::AddBlob(M, Ball + FVector(0, 0, .0), FVector(.113, .05, .113), FQuat(FVector(-FwdM.Y, FwdM.X, 0), S * 20), FLinearColor(.08f, .08f, .09f), 6, 3);
+				}
+			}
+			else if (Pp.Act == 10)
+			{
+				// taking the picture: the phone up at eye level, a look over the top of it now and then
+				const double C = FMath::Fmod(Tt / 8.0, 1.0);
+				const double Up = C < .7 ? 1 : C < .78 ? 1 - FMath::SmoothStep(.7, .78, C) : C < .92 ? 0 : FMath::SmoothStep(.92, 1., C);
+				H.Pose(FMath::Lerp(Jv(-.2, Hy + .1, .1), Jv(-.07, Hy + .6, .34), Up), FMath::Lerp(Jv(.2, Hy + .3, .25), Jv(.07, Hy + .6, .34), Up));
+				Prop = 3;
+			}
+			else if (Pp.Act == 11)
+			{
+				// waving, or cheering a good throw: an arm up, sometimes both
+				const double C = FMath::Fmod(Tt / 6.0, 1.0);
+				const double Up = C < .5 ? FMath::SmoothStep(0., .1, C) * (1 - FMath::SmoothStep(.4, .5, C)) : 0;
+				const double Both = FMath::Fmod(Tt / 12.0, 1.0) < .5 ? Up : 0;
+				H.Pose(FMath::Lerp(Jv(-.24, Hy + .02, .02), Jv(-.3, Hy + .85, .08), Both), FMath::Lerp(Jv(.24, Hy + .02, .02), Jv(.3 + FMath::Sin(Tt * 9) * .1, Hy + .9, .1), Up));
+				H.Pos.Z += Both * FMath::Abs(FMath::Sin(Tt * 6)) * .05;
+			}
+			else if (Pp.Act == 13)
+			{
+				// the ice cream man: down into the tub, up with a scoop, over the top of the cart
+				const double C = FMath::Fmod(Tt / 5.0, 1.0);
+				const double Dn = C < .3 ? FMath::Sin(C / .3 * PI) : 0, Out = C > .45 && C < .8 ? FMath::Sin((C - .45) / .35 * PI) : 0;
+				H.Pose(Jv(-.2, Hy + .3, .3), Jv(.15, Hy + .32 - Dn * .14 + Out * .1, .34 + Out * .25));
+				if (!H.bHoldHead) H.HeadNod = .12 + Dn * .15;
+			}
+			if (Prop)
+			{
+				const FTransform Tf = H.ToBoat();
+				if (Prop == 1)
+				{
+					// the guitar: the body against the hip, the neck up to the left hand
+					const FVector Body = Tf.TransformPosition(Jv(.06, Hy + .2, .2)), Neck = Tf.TransformPosition(H.HandL);
+					M.AddBox(Body, FVector(.09, .4, .32), FLinearColor(FColor(0xb8, 0x7a, 0x3a)), Tf.GetRotation() * FQuat(FVector::XAxisVector, .35));
+					M.AddBox(Body + FwdM * .05, FVector(.012, .1, .1), FLinearColor(.05f, .04f, .04f), Tf.GetRotation() * FQuat(FVector::XAxisVector, .35));
+					M.AddTube(Body, Neck + (Neck - Body).GetSafeNormal() * .14, .028, .022, 5, FLinearColor(FColor(0x3b, 0x2a, 0x1c)));
+				}
+				else if (Prop == 2)
+				{
+					const FVector Hd = Tf.TransformPosition(H.HandR);
+					M.AddTube(Hd + FVector(0, 0, -.07), Hd + FVector(0, 0, .05), .008, .035, 6, FLinearColor(FColor(0xd9, 0xa5, 0x5b)));
+					KeysShapes::AddBlob(M, Hd + FVector(0, 0, .075), FVector(.042, .042, .045), FQuat::Identity, int32(Pp.U) % 2 ? FLinearColor(FColor(0xf7, 0xc6, 0xd0)) : FLinearColor(FColor(0xf3, 0xe9, 0xc8)), 7, 4);
+				}
+				else
+				{
+					const FVector Mid = Tf.TransformPosition((H.HandL + H.HandR) * .5);
+					M.AddBox(Mid + FVector(0, 0, .04), FVector(.012, .15, .075), FLinearColor(.05f, .05f, .06f), Tf.GetRotation());
+				}
+			}
 		}
 		else if (Pp.Act > 0)
 		{

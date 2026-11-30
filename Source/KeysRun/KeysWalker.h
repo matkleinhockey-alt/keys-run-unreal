@@ -39,6 +39,10 @@ public:
 	FString CycleView();
 	// test hooks: put the walker at a world spot / a town-local spot and face a way
 	bool DebugPlace(double PX, double PZ, double InYaw);
+	// set ashore on land at a spot (a teleport to somewhere with no berth, such as the dry stack): the nearest place
+	// within 12 m of (PX, PZ) a person can stand, facing InYaw; the boat is left lying at BoatX, BoatZ. The cab back
+	// goes to that spot. False when there is nowhere to stand there.
+	bool EnterAt(double PX, double PZ, double InYaw, double BoatX, double BoatZ, double BoatH, double HullLen);
 	bool DebugPlaceLocal(double U, double V, double InYaw);
 	void DebugLook(double InYaw, double InPitch) { CamYaw = InYaw; CamPitch = InPitch; }
 

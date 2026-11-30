@@ -66,6 +66,9 @@ namespace KeysTown
 
 	// a figure that stands (or sits, or dances) at a fixed spot; Look picks the outfit (people.ts humanOptionsFor)
 	// Act: what they're doing at a table (0 nothing, 1 eating, 2 drinking, 3 talking); bSit: on a chair or bench
+	// out on the promenade (KeysTown.cpp UpdatePeople): 4 playing a guitar, 5 clapping along, 6 tossing a cornhole bag,
+	// 7 eating an ice cream, 8 / 9 kicking a ball to each other (8 has the ball at the start), 10 taking a photo,
+	// 11 waving and cheering, 12 dancing, 13 scooping at the ice cream cart
 	struct FNpc { FString Look; double U, V, Yaw; FString Inside; double Y = 0; int32 Variant = 0; int32 Act = 0; bool bSit = false; };
 
 	// the casino's slot cabinets (world/casino.ts)

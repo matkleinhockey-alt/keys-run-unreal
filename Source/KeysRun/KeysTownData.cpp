@@ -209,6 +209,8 @@ namespace KeysTown
 			// the Wall of Fame and the derby board either side of the top of the ramp (KeysTownFame.cpp)
 			A.Add({-5.9, 22.32, 3.8, .35}); A.Add({5.9, 22.32, 3.8, .35});
 			for (const FPoint& B : Benches()) A.Add({B.U, B.V, 1.9, .6});
+			// the ice cream cart and the two cafe tables (KeysTown.cpp BuildProps)
+			A.Add({71, 22.5, 1.9, 1.0}); A.Add({-28, 23.5, 1.2, 1.2}); A.Add({-22, 23.5, 1.2, 1.2});
 		}
 		return A;
 	}
@@ -461,6 +463,32 @@ namespace KeysTown
 			Sit(TEXT("angler"), -37.0, 22.0, -HP, TEXT(""), 6, 2);
 			Sit(TEXT("patron"), -42.1, 24.6, HP, TEXT(""), 8, 1); Sit(TEXT("woman"), -40.9, 26.6, -HP, TEXT(""), 8, 1);
 			Sit(TEXT("tourist"), -37.6, 24.6, HP, TEXT(""), 8, 3); Sit(TEXT("local"), -36.4, 26.6, -HP, TEXT(""), 8, 2);
+			// ---- the promenade, out enjoying themselves (asked for 2026-11-28: "people doing activities, having fun, eating")
+			auto Do = [&](const TCHAR* Look, double U, double V, double Yaw, int32 Var, int32 Act) { FNpc Np{Look, U, V, Yaw, TEXT(""), 0, Var}; Np.Act = Act; A.Add(Np); };
+			// a guitarist by the seawall and the few who have stopped: two clapping, two dancing
+			Do(TEXT("local"), 26, 19.5, HP, 9, 4);
+			Do(TEXT("tourist"), 24.4, 23.1, -HP + .2, 9, 5); Do(TEXT("woman"), 25.7, 23.6, -HP, 10, 12); Do(TEXT("patron"), 27.0, 23.4, -HP, 10, 12); Do(TEXT("woman"), 28.4, 23.0, -HP - .25, 11, 5);
+			// cornhole: a thrower and a friend at each board
+			Do(TEXT("angler"), 42.7, 23.4, 0, 9, 6); Do(TEXT("woman"), 42.5, 24.9, .15, 12, 11);
+			Do(TEXT("tourist"), 52.5, 24.6, PI, 10, 6); Do(TEXT("local"), 52.7, 23.1, PI - .15, 10, 2);
+			// the ice cream cart: the man scooping, two with cones in front of it
+			Do(TEXT("cook"), 71, 23.7, -HP, 3, 13);
+			Do(TEXT("woman"), 70.3, 21.2, HP, 13, 7); Do(TEXT("tourist"), 71.9, 21.0, HP - .3, 11, 7);
+			// two kicking a ball about, and a couple having their picture taken against the harbour
+			Do(TEXT("local"), -84.5, 24.4, 0, 11, 8); Do(TEXT("tourist"), -79.3, 24.4, PI, 12, 9);
+			Do(TEXT("woman"), -71.1, 19.0, HP, 14, 11); Do(TEXT("patron"), -70.4, 19.0, HP, 11, 0); Do(TEXT("tourist"), -70.7, 21.9, -HP, 13, 10);
+			// two cafe tables under umbrellas: lunch
+			for (double TU : {-28.0, -22.0})
+			{
+				const int32 Vr = TU < -25 ? 9 : 11;
+				Sit(TEXT("woman"), TU - .35, 22.65, HP, TEXT(""), Vr, 1); Sit(TEXT("patron"), TU + .35, 22.65, HP, TEXT(""), Vr, 2);
+				Sit(TEXT("local"), TU - .35, 24.35, -HP, TEXT(""), Vr + 1, 3); Sit(TEXT("tourist"), TU + .35, 24.35, -HP, TEXT(""), Vr + 1, 1);
+			}
+			// and on the benches looking out over the water: ice creams, a beer, a chat
+			Sit(TEXT("woman"), 63.6, 19.8, -HP, TEXT(""), 15, 7); Sit(TEXT("local"), 64.4, 19.8, -HP, TEXT(""), 12, 7);
+			Sit(TEXT("angler"), 87.6, 19.8, -HP, TEXT(""), 10, 2); Sit(TEXT("patron"), 88.4, 19.8, -HP, TEXT(""), 12, 3);
+			Sit(TEXT("tourist"), -64.4, 19.8, -HP, TEXT(""), 14, 3); Sit(TEXT("woman"), -63.6, 19.8, -HP, TEXT(""), 16, 3);
+			Sit(TEXT("local"), 39.6, 19.8, -HP, TEXT(""), 13, 1);
 			int32 k = 0;
 			for (const FCounter& C : Counters())
 			{

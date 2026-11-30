@@ -189,6 +189,30 @@ bool AKeysWalker::DebugPlace(double PX, double PZ, double InYaw)
 	return true;
 }
 
+bool AKeysWalker::EnterAt(double PX, double PZ, double InYaw, double BoatX, double BoatZ, double BoatH, double HullLen)
+{
+	if (bAshore) return false;
+	// the nearest clear standing spot: rings out from the middle, so a boat on its stand or a forklift is stepped round
+	double BX = 0, BZ = 0, GY = 0;
+	bool bOk = false;
+	for (int32 R = 0; R <= 12 && !bOk; R++)
+		for (int32 k = 0; k < FMath::Max(1, R * 6) && !bOk; k++)
+		{
+			const double A = 2 * PI * k / FMath::Max(1, R * 6), TX = PX + FMath::Cos(A) * R, TZ = PZ + FMath::Sin(A) * R;
+			double G;
+			if (GroundAt(TX, TZ, G) && CanStand(TX, TZ, G, GY)) { BX = TX; BZ = TZ; bOk = true; }
+		}
+	if (!bOk) return false;
+	X = BX; Z = BZ; Y = GY; VX = VZ = 0; Speed = 0; Gait = 0;
+	Yaw = CamYaw = InYaw; CamPitch = -.08;
+	DockX = BX; DockZ = BZ; MoorX = BoatX; MoorZ = BoatZ; MoorH = BoatH; HullL = HullLen;
+	FarPressedAt = -100;
+	bAshore = true;
+	bShopOpen = false;
+	Body->SetVisibility(CamMode == 1);
+	return true;
+}
+
 bool AKeysWalker::DebugPlaceLocal(double U, double V, double InYaw)
 {
 	double PX, PZ;
